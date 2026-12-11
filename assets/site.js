@@ -63,6 +63,48 @@
     host.appendChild(fig);
   }
 
+  // ── Chart: present phrases → right / wrong / not found (SEMANTIC_EXPERIMENTS.md §4h, §4i, §4s; 7 Dec default) ──
+  const held = $("#heldout");
+  if (held) {
+    const data = [["Development", "67 phrases, tuned on", 60, 1, 6], ["New objects", "held out · pool2", 8, 0, 2],
+      ["New phrasings", "held out · pool2", 36, 2, 7], ["New wordings", "held out · pool3", 42, 0, 10]];
+    const W = 460, rowH = 58, T = 4, L = 120, R = 64, H = T + rowH * data.length;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
+    data.forEach(([name, sub, ok, bad, none], i) => {
+      const n = ok + bad + none, yy = T + i * rowH, bh = 24, by = yy + 10, w = W - L - R;
+      svg.append(el("text", { class: "cat", x: 0, y: by + 11 }, name), el("text", { class: "sub", x: 0, y: by + 27 }, sub));
+      let x0 = L;
+      for (const [v, c] of [[ok, "s-right"], [bad, "s-wrong"], [none, "s-none"]]) {
+        if (!v) continue;
+        const ww = w * v / n;
+        svg.append(el("rect", { class: c, x: x0, y: by, width: Math.max(ww - 1.5, 1.5), height: bh, rx: 2 }));
+        if (c === "s-right") svg.append(el("text", { class: "inval", x: x0 + 8, y: by + 16.5 }, v));
+        x0 += ww;
+      }
+      svg.append(el("text", { class: "val", x: W - R + 8, y: by + 16.5 }, `${Math.round(100 * ok / n)} %`),
+        el("text", { class: "lbl", x: L, y: by + bh + 14 }, bad ? `${bad} wrong · ${none} not found` : `${none} not found`));
+    });
+    held.append(svg);
+  }
+
+  // ── Chart: absent phrases accepted by mistake (§4l dev 139, §4i pool2, §4s pool3) ─
+  const abs = $("#absents");
+  if (abs) {
+    const data = [["Development", "139 absent names", 3, 139], ["Held out · pool2", "20 names", 2, 20], ["Held out · pool3", "168 names", 4, 168]];
+    const W = 460, rowH = 62, T = 4, L = 130, R = 80, max = 12, H = T + rowH * data.length + 22;
+    const x = (p) => L + (W - L - R) * p / max;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
+    for (const p of [0, 4, 8, 12]) svg.append(el("line", { class: "ax", x1: x(p), x2: x(p), y1: T, y2: H - 20 }), el("text", { class: "tick", x: x(p), y: H - 4, "text-anchor": "middle" }, `${p} %`));
+    data.forEach(([name, sub, k, n], i) => {
+      const p = 100 * k / n, by = T + i * rowH + 12, bh = 24;
+      svg.append(el("text", { class: "cat", x: 0, y: by + 11 }, name), el("text", { class: "sub", x: 0, y: by + 27 }, sub),
+        el("rect", { class: "s-wrong", x: x(0), y: by, width: Math.max(x(p) - x(0), 2), height: bh, rx: 2 }),
+        el("text", { class: "val", x: x(p) + 8, y: by + 11 }, `${p.toFixed(1)} %`),
+        el("text", { class: "lbl", x: x(p) + 8, y: by + 26 }, `${k} of ${n}`));
+    });
+    abs.append(svg);
+  }
+
   // ── Chart: top-1 hits /29 (SEMANTICS.md §16, L-C / F-C) ─────────────────────
   const bars = $("#bars");
   if (bars) {

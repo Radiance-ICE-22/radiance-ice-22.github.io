@@ -38,7 +38,7 @@
 <section id="demo" class="wrap demo">
   <div class="demo-head">
     <h2>Try a phrase</h2>
-    <p>Pick a phrase to see what our console, Galley, returned for it in the backroom scene (532,361 Gaussians). The clips are screen recordings, not renders.</p>
+    <p>Pick a phrase to see what our console, Galley, returned for it in the backroom scene (532,361 Gaussians). The clips are screen recordings, not renders, made on 12 Oct 2026, before the goal check described under <a href="#results">Results</a> was added.</p>
   </div>
   <div class="phrases" role="tablist" aria-label="Phrases" id="phrases"></div>
   <figure class="player">
@@ -78,7 +78,7 @@
   <ol class="pipeline">
     <li class="built"><span class="step">1 · Capture</span><b>Room → 3D splat</b><span>Phone video becomes a metric 3D Gaussian splat (SfM, ArUco marker for scale).</span></li>
     <li class="built"><span class="step">2 · Add meaning</span><b>Semantic splat</b><span>CLIP and DINOv2 features from 270 photos are lifted onto every Gaussian.</span></li>
-    <li class="built"><span class="step">3 · Ask</span><b>Phrase → 3D goal</b><span>Relevancy, clustering, a safe approach point. Offline, on the CPU.</span></li>
+    <li class="built"><span class="step">3 · Ask</span><b>Phrase → checked 3D goal</b><span>Relevancy proposes candidates, a 2D detector checks them in the photos, then a safe approach point. On the CPU.</span></li>
     <li class="built"><span class="step">4 · Expert flight</span><b>Course + MPC</b><span>Minimum-snap course; the MPC expert flies it while FiGS renders the camera.</span></li>
     <li class="next"><span class="step">5 · Datasets</span><b>Automated rollouts</b><span>Many goals, moving goals, multi-goal courses.</span></li>
     <li class="next"><span class="step">6 · SV-Net</span><b>Train and test the policy</b><span>Images → controls at 20 Hz, onboard.</span></li>
@@ -88,8 +88,35 @@
 
 <section id="results" class="wrap">
   <p class="eyebrow">Findings</p>
-  <h2>Objects found from a phrase</h2>
-  <p class="lede narrow">Top-1 hits out of 29 objects in two rooms (13 backroom, 16 flightroom), annotated before any result was seen. Four ways of building the 2D teacher features, each lifted onto the splat without training (lift) or learned by a trained feature field (FMGS).</p>
+  <h2>The right object, or “not found”</h2>
+  <p class="lede narrow">Every goal is checked before the drone gets it. Relevancy on the semantic splat proposes up to five candidate objects. An open-vocabulary detector, OWLv2, then looks at each candidate in the photos that see it. A goal is accepted only when relevancy, the detector and a vocabulary contrast agree; otherwise the answer is “not found”. Three rooms: backroom, flightroom and mid_gate.</p>
+  <div class="charts">
+    <figure class="chart">
+      <div id="heldout" class="bars" role="img" aria-label="What the drone would be sent to, per query set. Development, 67 phrases: right object 60, wrong object 1, not found 6. Held-out new objects, 10 phrases: right 8, wrong 0, not found 2. Held-out new phrasings, 45: right 36, wrong 2, not found 7. Held-out new wordings, 52: right 42, wrong 0, not found 10."></div>
+      <figcaption><span class="k right"></span>right object <span class="k wrong"></span>wrong object <span class="k none"></span>“not found”. Phrases naming objects that are in the room. Held-out sets were written and frozen before any method ran on them, then scored once.</figcaption>
+    </figure>
+    <figure class="chart">
+      <div id="absents" class="bars" role="img" aria-label="Phrases for objects that are not in the room, accepted by mistake. Development: 3 of 139, 2.2 percent. Held-out pool2: 2 of 20, 10 percent. Held-out pool3: 4 of 168, 2.4 percent."></div>
+      <figcaption>Phrases for objects that are <em>not</em> in the room, accepted by mistake. Every one is a look-alike: “rugby ball” on a beach ball, “toilet” on a white bucket, “umbrella” on an umbrella-shaped softbox light.</figcaption>
+    </figure>
+  </div>
+  <div class="shots">
+    <figure><img src="media/semantics/rerank_hosereel.jpg" alt="Four photos. Top: relevancy's first candidate for hose reel is a red tool cabinet, OWLv2 0.010. Bottom: the second candidate is the hose reel on the ceiling, OWLv2 0.316, which is chosen." loading="lazy">
+      <figcaption><b>The photos decide.</b> For “hose reel”, relevancy’s biggest cluster is a red tool cabinet. In the photos OWLv2 scores it 0.010, and the hose reel on the ceiling, relevancy’s second candidate, 0.316, so the hose reel becomes the goal. Yellow: the candidate’s projected box; magenta: the detector’s box.</figcaption></figure>
+    <figure><img src="media/semantics/owl_toaster.jpg" alt="Four views of a microwave on a table, each with the detector's box scoring toaster between 0.21 and 0.29." loading="lazy">
+      <figcaption><b>Look-alikes are caught.</b> There is no toaster in flightroom, but OWLv2 gives “toaster” 0.21–0.29 on the microwave. On the same box, “microwave” scores higher still, so the contrast is negative and the answer is “not found”.</figcaption></figure>
+  </div>
+  <dl class="numbers">
+    <div><dt>80 %</dt><dd>of held-out phrases sent to the right object (44 of 55 and 42 of 52); the rest mostly “not found”</dd></div>
+    <div><dt>2.4 %</dt><dd>of 168 held-out absent objects accepted by mistake (2.2 % on development)</dd></div>
+    <div><dt>0</dt><dd>trained parameters: features are lifted onto the frozen splat in about 7 minutes per room</dd></div>
+    <div><dt>≤ 73 mm</dt><dd>expert tracking error flying to a phrase goal</dd></div>
+  </dl>
+  <p class="caveat">Only 10 held-out phrases name objects never used in development (8 found; the laptop is missed and safely rejected). The other held-out phrases are new wordings of known objects. What still fails: thin objects such as the floor lamp and a camera tripod, and look-alikes the detector confuses. Every number, with its date and commit, is in <a href="https://github.com/Radiance-ICE-22/Radiance-Environment-Setup/blob/main/docs/SEMANTIC_EXPERIMENTS.md">SEMANTIC_EXPERIMENTS.md</a>.</p>
+
+  <details class="history">
+  <summary>October: choosing how to build the features (29 objects)</summary>
+  <p class="lede narrow">Top-1 hits out of 29 objects in two rooms (13 backroom, 16 flightroom), annotated before any result was seen, before the goal check existed. Four ways of building the 2D teacher features, each lifted onto the splat without training (lift) or learned by a trained feature field (FMGS).</p>
   <div class="charts">
     <figure class="chart">
       <div id="bars" class="bars" role="img" aria-label="Top-1 hits out of 29. Single-scale: lift 20, FMGS 15. Multi-scale: lift 22, FMGS 15. SAM regions: lift 21, FMGS 12. ViT-L/14: lift 19, FMGS 10."></div>
@@ -104,9 +131,9 @@
     <div><dt>0.7–2.8 s</dt><dd>per query, CPU only (single-scale / multi-scale features)</dd></div>
     <div><dt>+4.2 dB</dt><dd>PSNR from refined camera poses</dd></div>
     <div><dt>20 ms</dt><dd>to recolour 532 k Gaussians</dd></div>
-    <div><dt>≤ 73 mm</dt><dd>expert tracking error flying to a phrase goal</dd></div>
   </dl>
-  <p class="caveat">29 objects is a small set: no difference between the four teacher designs is statistically significant. The multi-scale lead over single-scale comes partly from its detection floor; compared at an equal number of false detections, SAM regions without level choice find the most (24 of 29). Details in the <a href="https://github.com/Radiance-ICE-22/Radiance-Environment-Setup/blob/main/docs/report/semantic_embedding_report.pdf">semantic embedding report</a>.</p>
+  <p class="caveat">29 objects is a small set: no difference between the four teacher designs is statistically significant. The multi-scale lead over single-scale comes partly from its detection floor; compared at an equal number of false detections, SAM regions without level choice find the most (24 of 29). The multi-scale lift stayed the default because, with the goal check added, the heavier region methods did not accept more right goals. Details in the <a href="https://github.com/Radiance-ICE-22/Radiance-Environment-Setup/blob/main/docs/report/semantic_embedding_report.pdf">semantic embedding report</a>.</p>
+  </details>
 </section>
 
 <section id="galley" class="wrap">
@@ -167,7 +194,7 @@
   <h2>Where we are</h2>
   <ol class="roadmap">
     <li><span>Replicate SOUS VIDE training and the FiGS simulator</span><em class="st done">Done</em></li>
-    <li><span>Semantic feature fields: build and compare</span><em class="st prog">Partly done</em></li>
+    <li><span>Semantic goals: build, compare, check, test on held-out phrases</span><em class="st done">Done</em></li>
     <li><span>Phrase → goal → course → expert flight</span><em class="st done">Done</em></li>
     <li><span>Automatic datasets → test SV-Net (dynamic and multi-goal)</span><em class="st next">Next</em></li>
     <li><span>Build the drone; fly on hardware</span><em class="st prog">In progress</em></li>
@@ -187,11 +214,11 @@
   <div class="links">
     <a class="btn" href="https://github.com/Radiance-ICE-22/Radiance-Environment-Setup">Code and docs on GitHub</a>
   </div>
-  <p class="credit">Built on <a href="https://github.com/StanfordMSL/SousVide">SOUS VIDE and FiGS</a> by the Stanford Multi-Robot Systems Lab. Semantic features follow LERF and FMGS, with CLIP and DINOv2 teachers.</p>
+  <p class="credit">Built on <a href="https://github.com/StanfordMSL/SousVide">SOUS VIDE and FiGS</a> by the Stanford Multi-Robot Systems Lab. Semantic features follow LERF, FMGS and Occam’s LGS, with CLIP and DINOv2 teachers; goals are checked with OWLv2.</p>
 </section>
 
 </main>
-<footer class="wrap foot">Final-year project, Department of Computer Science &amp; Engineering, Faculty of Engineering, University of Moratuwa · Updated 12 Oct 2026</footer>
+<footer class="wrap foot">Final-year project, Department of Computer Science &amp; Engineering, Faculty of Engineering, University of Moratuwa · Updated 11 Dec 2026</footer>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script src="assets/site.js" defer></script>
